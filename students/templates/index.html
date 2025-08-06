@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/scrollreveal"></script>
+</head>
+<body class="bg-gray-100">
+
+  <div class="container mx-auto px-4 py-10">
+    <h1 class="text-3xl font-bold text-center mb-8">🎓 Student Manager</h1>
+
+    <!-- 🔍 Search -->
+    <input type="text" id="searchBox" placeholder="Search by name..."
+      class="mb-6 w-full p-3 border rounded shadow" />
+
+    <!-- 📝 Create Form -->
+    <form id="studentForm" class="bg-white p-6 rounded shadow mb-8">
+      <h2 class="text-xl font-semibold mb-4">Add Student</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <input name="name" placeholder="Name" required class="p-2 border rounded" />
+        <input name="email" placeholder="Email" required type="email" class="p-2 border rounded" />
+        <input name="course" placeholder="Course" required class="p-2 border rounded" />
+      </div>
+      <button type="submit" class="mt-4 bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
+        Submit
+      </button>
+    </form>
+
+    <!-- 📋 Student List -->
+    <div id="studentList" class="grid gap-4"></div>
+  </div>
+
+  <!-- 🛠️ Edit Modal -->
+  <div id="editModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+    <div class="bg-white p-6 rounded w-96">
+      <h2 class="text-xl font-bold mb-4">Edit Student</h2>
+      <form id="editForm" class="grid gap-3">
+        <input id="editName" required class="p-2 border rounded" />
+        <input id="editEmail" required type="email" class="p-2 border rounded" />
+        <input id="editCourse" required class="p-2 border rounded" />
+        <div class="flex justify-between mt-4">
+          <button type="submit" class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">Save</button>
+          <button type="button" onclick="closeModal()" class="bg-gray-400 text-white px-4 py-2 rounded">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 🚀 Scripts -->
+  <script>
+    const API_URL = "http://127.0.0.1:8000/api/students/";
+    const form = document.getElementById("studentForm");
+    const studentList = document.getElementById("studentList");
+    const searchBox = document.getElementById("searchBox");
+
+    const editModal = document.getElementById("editModal");
+    const editForm = document.getElementById("editForm");
+    const editName = document.getElementById("editName");
+    const editEmail = document.getElementById("editEmail");
+    const editCourse = document.getElementById("editCourse");
+
+    let currentEditId = null;
+    let students = [];
+
+    // 🌟 Scroll Animation
+    ScrollReveal().reveal("#studentForm, #studentList", {
+      duration: 700,
+      origin: "bottom",
+      distance: "20px",
+      easing: "ease-in-out",
+      reset: true
+    });
+
+    // 🔄 Fetch & Display
+    function getStudents() {
+      fetch(API_URL)
+        .then(res => res.json())
+        .then(data => {
+          students = data;
+          renderStudents(data);
+        });
+    }
+
+    function renderStudents(data) {
+      studentList.innerHTML = "";
+      data.forEach(student => {
+        const card = document.createElement("div");
+        card.className = "bg-white shadow rounded p-4 flex justify-between items-center";
+        card.innerHTML = `
+          <div>
+            <h3 class="font-bold">${student.name}</h3>
+            <p>${student.email}</p>
+            <p>${student.course}</p>
+          </div>
+          <div class="space-x-2">
+            <button onclick="openModal(${student.id})" class="bg-yellow-500 text-white px-3 py-1 rounded">Edit</button>
+            <button onclick="deleteStudent(${student.id})" class="bg-red-600 text-white px-3 py-1 rounded">Delete</button>
+          </div>
+        `;
+        studentList.appendChild(card);
+      });
+    }
+
+    // ➕ POST - Add New Student
+    form.onsubmit = e => {
+      e.preventDefault();
+      const formData = new FormData(form);
+      const data = Object.fromEntries(formData.entries());
+
+      fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      })
+      .then(res => {
+        if (res.ok) {
+          form.reset();
+          getStudents();
+        } else {
+          alert("Error creating student.");
+        }
+      });
+    };
+
+    // 🗑️ DELETE
+    function deleteStudent(id) {
+      if (!confirm("Are you sure?")) return;
+      fetch(`${API_URL}${id}/`, { method: "DELETE" })
+        .then(() => getStudents());
+    }
+
+    // ✏️ Edit Modal Logic
+    function openModal(id) {
+      const student = students.find(s => s.id === id);
+      currentEditId = id;
+      editName.value = student.name;
+      editEmail.value = student.email;
+      editCourse.value = student.course;
+      editModal.classList.remove("hidden");
+    }
+
+    function closeModal() {
+      currentEditId = null;
+      editModal.classList.add("hidden");
+    }
+
+    // 🔁 PATCH - Save Update
+    editForm.onsubmit = e => {
+      e.preventDefault();
+      const updatedData = {
+        name: editName.value,
+        email: editEmail.value,
+        course: editCourse.value
+      };
+
+      fetch(`${API_URL}${currentEditId}/`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updatedData)
+      })
+      .then(res => {
+        if (res.ok) {
+          closeModal();
+          getStudents();
+        } else {
+          alert("Update failed.");
+        }
+      });
+    };
+
+    // 🔍 Live Search
+    searchBox.oninput = () => {
+      const query = searchBox.value.toLowerCase();
+      const filtered = students.filter(s =>
+        s.name.toLowerCase().includes(query) ||
+        s.email.toLowerCase().includes(query) ||
+        s.course.toLowerCase().includes(query)
+      );
+      renderStudents(filtered);
+    };
+
+    // Init
+    getStudents();
+  </script>
+
+</body>
+</html>
